@@ -1,0 +1,392 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TICKOFERTAS PRO</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+body{
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:#f4f4f4;
+    color:#222;
+}
+header{
+    background:#111827;
+    color:white;
+    padding:18px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+.logo{
+    font-size:28px;
+    font-weight:bold;
+}
+.logo span{
+    color:#ef4444;
+}
+.container{
+    max-width:1200px;
+    margin:auto;
+    padding:20px;
+}
+.grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:15px;
+}
+.card{
+    background:white;
+    border-radius:14px;
+    padding:18px;
+    box-shadow:0 2px 10px rgba(0,0,0,.08);
+}
+.card h3{
+    margin-top:0;
+}
+input,select,button{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid #ddd;
+    margin-top:8px;
+    box-sizing:border-box;
+}
+button{
+    background:#111827;
+    color:white;
+    border:none;
+    cursor:pointer;
+    font-weight:bold;
+}
+button:hover{
+    opacity:.95;
+}
+.table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+}
+.table th,.table td{
+    padding:10px;
+    border-bottom:1px solid #eee;
+    text-align:left;
+}
+.badge{
+    background:#fee2e2;
+    color:#dc2626;
+    padding:4px 8px;
+    border-radius:999px;
+    font-size:12px;
+}
+.stat{
+    font-size:28px;
+    font-weight:bold;
+}
+.muted{
+    color:#666;
+    font-size:13px;
+}
+@media(max-width:700px){
+    .table{
+        font-size:13px;
+    }
+}
+</style>
+</head>
+<body>
+
+<header>
+    <div class="logo">TICK<span>OFERTAS</span></div>
+    <button onclick="exportar()">Exportar Backup</button>
+</header>
+
+<div class="container">
+
+<div class="grid">
+    <div class="card">
+        <div class="muted">Ventas Totales</div>
+        <div class="stat" id="ventasTotales">L 0</div>
+    </div>
+
+    <div class="card">
+        <div class="muted">Gastos Totales</div>
+        <div class="stat" id="gastosTotales">L 0</div>
+    </div>
+
+    <div class="card">
+        <div class="muted">Ganancia Neta</div>
+        <div class="stat" id="gananciaNeta">L 0</div>
+    </div>
+
+    <div class="card">
+        <div class="muted">Cliente Top</div>
+        <div class="stat" id="clienteTop">-</div>
+    </div>
+</div>
+
+<br>
+
+<div class="card">
+    <h3>➕ Registrar Cliente / Pedido</h3>
+
+    <input id="cliente" placeholder="Nombre del cliente">
+    <input id="tiktok" placeholder="@usuarioTikTok">
+    <input id="telefono" placeholder="Teléfono">
+
+    <input id="producto" placeholder="Producto">
+    <input id="total" type="number" placeholder="Total del pedido">
+    <input id="abono" type="number" placeholder="Primer abono">
+
+    <select id="cuenta">
+        <option>FICOHSA</option>
+        <option>OCCIDENTE</option>
+        <option>ATLÁNTIDA</option>
+        <option>BANPAIS</option>
+        <option>BAC</option>
+        <option>EFECTIVO</option>
+    </select>
+
+    <select id="estado">
+        <option>Pendiente</option>
+        <option>Confirmado</option>
+        <option>Enviado</option>
+        <option>Entregado</option>
+    </select>
+
+    <button onclick="guardarPedido()">Guardar Pedido</button>
+</div>
+
+<br>
+
+<div class="card">
+    <h3>💸 Registrar Gasto</h3>
+
+    <input id="detalleGasto" placeholder="Descripción">
+    <input id="montoGasto" type="number" placeholder="Monto">
+
+    <select id="cuentaGasto">
+        <option>FICOHSA</option>
+        <option>OCCIDENTE</option>
+        <option>ATLÁNTIDA</option>
+        <option>BANPAIS</option>
+        <option>BAC</option>
+        <option>EFECTIVO</option>
+    </select>
+
+    <button onclick="guardarGasto()">Guardar Gasto</button>
+</div>
+
+<br>
+
+<div class="card">
+    <h3>🏦 Balance por Cuenta</h3>
+    <div id="balances"></div>
+</div>
+
+<br>
+
+<div class="card">
+    <h3>📋 Pedidos</h3>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Cliente</th>
+                <th>Producto</th>
+                <th>Total</th>
+                <th>Abonado</th>
+                <th>Saldo</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody id="tablaPedidos"></tbody>
+    </table>
+</div>
+
+</div>
+
+<script>
+
+let pedidos = JSON.parse(localStorage.getItem("tickofertas_pedidos") || "[]");
+let gastos = JSON.parse(localStorage.getItem("tickofertas_gastos") || "[]");
+
+function money(n){
+    return "L " + Number(n).toLocaleString("es-HN",{
+        minimumFractionDigits:2
+    });
+}
+
+function guardarPedido(){
+
+    const pedido = {
+        id: Date.now(),
+        cliente: document.getElementById("cliente").value,
+        tiktok: document.getElementById("tiktok").value,
+        telefono: document.getElementById("telefono").value,
+        producto: document.getElementById("producto").value,
+        total: parseFloat(document.getElementById("total").value || 0),
+        abonado: parseFloat(document.getElementById("abono").value || 0),
+        cuenta: document.getElementById("cuenta").value,
+        estado: document.getElementById("estado").value,
+        fecha: new Date().toISOString()
+    };
+
+    pedidos.push(pedido);
+
+    localStorage.setItem(
+        "tickofertas_pedidos",
+        JSON.stringify(pedidos)
+    );
+
+    actualizar();
+
+    alert("Pedido guardado");
+}
+
+function guardarGasto(){
+
+    const gasto = {
+        detalle: document.getElementById("detalleGasto").value,
+        monto: parseFloat(document.getElementById("montoGasto").value || 0),
+        cuenta: document.getElementById("cuentaGasto").value
+    };
+
+    gastos.push(gasto);
+
+    localStorage.setItem(
+        "tickofertas_gastos",
+        JSON.stringify(gastos)
+    );
+
+    actualizar();
+
+    alert("Gasto guardado");
+}
+
+function actualizar(){
+
+    const tabla = document.getElementById("tablaPedidos");
+    tabla.innerHTML = "";
+
+    let totalVentas = 0;
+    let totalGastos = 0;
+
+    let clientes = {};
+
+    pedidos.forEach(p=>{
+
+        totalVentas += p.abonado;
+
+        let saldo = p.total - p.abonado;
+
+        if(!clientes[p.cliente]){
+            clientes[p.cliente] = 0;
+        }
+
+        clientes[p.cliente] += p.abonado;
+
+        tabla.innerHTML += `
+            <tr>
+                <td>
+                    <strong>${p.cliente}</strong><br>
+                    <span class='muted'>${p.tiktok}</span>
+                </td>
+                <td>${p.producto}</td>
+                <td>${money(p.total)}</td>
+                <td>${money(p.abonado)}</td>
+                <td>${money(saldo)}</td>
+                <td><span class='badge'>${p.estado}</span></td>
+            </tr>
+        `;
+    });
+
+    gastos.forEach(g=>{
+        totalGastos += g.monto;
+    });
+
+    document.getElementById("ventasTotales").innerHTML = money(totalVentas);
+    document.getElementById("gastosTotales").innerHTML = money(totalGastos);
+    document.getElementById("gananciaNeta").innerHTML = money(totalVentas-totalGastos);
+
+    let top = "-";
+    let max = 0;
+
+    for(let c in clientes){
+        if(clientes[c] > max){
+            max = clientes[c];
+            top = c;
+        }
+    }
+
+    document.getElementById("clienteTop").innerHTML = top;
+
+    renderBalances();
+}
+
+function renderBalances(){
+
+    const cuentas = [
+        "FICOHSA",
+        "OCCIDENTE",
+        "ATLÁNTIDA",
+        "BANPAIS",
+        "BAC",
+        "EFECTIVO"
+    ];
+
+    let html = "";
+
+    cuentas.forEach(c=>{
+
+        let ingresos = pedidos
+            .filter(p=>p.cuenta===c)
+            .reduce((a,b)=>a+b.abonado,0);
+
+        let egresos = gastos
+            .filter(g=>g.cuenta===c)
+            .reduce((a,b)=>a+b.monto,0);
+
+        let total = ingresos-egresos;
+
+        html += `
+            <div style="padding:10px;border-bottom:1px solid #eee">
+                <strong>${c}</strong>
+                <div>${money(total)}</div>
+            </div>
+        `;
+    });
+
+    document.getElementById("balances").innerHTML = html;
+}
+
+function exportar(){
+
+    const data = {
+        pedidos,
+        gastos
+    };
+
+    const blob = new Blob(
+        [JSON.stringify(data,null,2)],
+        {type:"application/json"}
+    );
+
+    const a = document.createElement("a");
+
+    a.href = URL.createObjectURL(blob);
+    a.download = "tickofertas_backup.json";
+    a.click();
+}
+
+actualizar();
+
+</script>
+
+</body>
+</html>
